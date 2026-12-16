@@ -77,7 +77,7 @@ flowchart TD
     A[Desenvolvedor] -->|Git push| B[GitHub]
     B -->|Poll SCM| C[Jenkins]
     C --> D[Checkout]
-    D --> E[Instalacao de dependencias]
+    D --> E[Instalacao de<br/>dependencias]
     E --> F[Testes unitarios]
     F --> G[Testes E2E]
     G --> H[Build]
