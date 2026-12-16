@@ -1,0 +1,153 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        IMAGE_NAME = 'produtos-api'
+        IMAGE_TAG = "${BUILD_NUMBER}"
+        CONTAINER_NAME = 'produtos-api'
+        APP_PORT = '3001'
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                echo 'Obtendo codigo-fonte do GitHub...'
+                checkout scm
+            }
+        }
+
+        stage('Instalacao de dependencias') {
+            steps {
+                dir('api') {
+                    echo 'Instalando dependencias...'
+                    sh 'npm ci'
+                }
+            }
+        }
+
+        stage('Testes unitarios e cobertura') {
+            steps {
+                dir('api') {
+                    echo 'Executando testes unitarios...'
+                    sh 'npm run test:cov -- --runInBand'
+                }
+            }
+        }
+
+        stage('Testes E2E') {
+            steps {
+                dir('api') {
+                    echo 'Executando testes de sistema...'
+                    sh 'npm run test:e2e -- --runInBand'
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                dir('api') {
+                    echo 'Compilando a aplicacao...'
+                    sh 'npm run build'
+                }
+            }
+        }
+
+        stage('Artefatos') {
+            steps {
+                echo 'Armazenando arquivos compilados...'
+
+                archiveArtifacts(
+                    artifacts: 'api/dist/**/*',
+                    fingerprint: true
+                )
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                echo 'Construindo imagem Docker...'
+
+                sh '''
+                    docker build \
+                        -t ${IMAGE_NAME}:${IMAGE_TAG} \
+                        ./api
+                '''
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                echo 'Realizando implantacao da aplicacao...'
+
+                sh '''
+                    if docker container inspect "$CONTAINER_NAME" > /dev/null 2>&1; then
+                        docker rm -f "$CONTAINER_NAME"
+                    fi
+
+                    docker run -d \
+                        --name "$CONTAINER_NAME" \
+                        --restart unless-stopped \
+                        -p 127.0.0.1:${APP_PORT}:3000 \
+                        ${IMAGE_NAME}:${IMAGE_TAG}
+                '''
+            }
+        }
+
+        stage('Health Check') {
+            steps {
+                echo 'Verificando disponibilidade da API...'
+
+                sh '''
+                    for tentativa in $(seq 1 15); do
+
+                        if docker exec "$CONTAINER_NAME" node -e "
+                            fetch('http://127.0.0.1:3000/health')
+                                .then(r => process.exit(r.ok ? 0 : 1))
+                                .catch(() => process.exit(1))
+                        "; then
+
+                            echo "API disponivel!"
+                            exit 0
+                        fi
+
+                        echo "Aguardando API: tentativa $tentativa"
+                        sleep 2
+                    done
+
+                    echo "Falha na verificacao da API."
+                    docker logs "$CONTAINER_NAME"
+                    exit 1
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts(
+                artifacts: 'api/coverage/**/*',
+                allowEmptyArchive: true
+            )
+
+            echo 'Execucao do pipeline encerrada.'
+        }
+
+        success {
+            echo 'Pipeline CI/CD concluido com sucesso!'
+            echo "Imagem implantada: ${IMAGE_NAME}:${IMAGE_TAG}"
+            echo "API disponivel em http://localhost:${APP_PORT}"
+        }
+
+        failure {
+            echo 'Falha no pipeline CI/CD!'
+            echo 'Verifique os logs para identificar o problema.'
+        }
+    }
+}
