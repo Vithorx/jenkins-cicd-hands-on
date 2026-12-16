@@ -5,8 +5,8 @@ export class AppController {
   @Get()
   getInfo() {
     return {
-      aplicacao: 'API de Produtos',
-      versao: '2.0.0',
+      aplicacao: 'API com erro proposital',
+      versao: '3.0.0',
       descricao: 'Hands-on Jenkins CI/CD',
     };
   }
