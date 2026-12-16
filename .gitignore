@@ -1,0 +1,30 @@
+# Dependencias
+node_modules/
+
+# Arquivos compilados
+dist/
+*.tsbuildinfo
+
+# Relatorios de testes
+coverage/
+
+# Variaveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Jenkins
+jenkins_home/
+secrets/
+initialAdminPassword
+
+# IDE
+.vscode/
+.idea/
+
+# Sistema operacional
+.DS_Store
+Thumbs.db

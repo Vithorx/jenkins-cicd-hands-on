@@ -1,0 +1,84 @@
+pipeline {
+    agent any
+
+    options {
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+        timestamps()
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                echo 'Obtendo codigo-fonte do GitHub...'
+                checkout scm
+            }
+        }
+
+        stage('Instalacao de dependencias') {
+            steps {
+                dir('api') {
+                    echo 'Instalando dependencias...'
+                    sh 'npm ci'
+                }
+            }
+        }
+
+        stage('Testes unitarios e cobertura') {
+            steps {
+                dir('api') {
+                    echo 'Executando testes unitarios...'
+                    sh 'npm run test:cov -- --runInBand'
+                }
+            }
+        }
+
+        stage('Testes E2E') {
+            steps {
+                dir('api') {
+                    echo 'Executando testes de sistema...'
+                    sh 'npm run test:e2e -- --runInBand'
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                dir('api') {
+                    echo 'Compilando a aplicacao...'
+                    sh 'npm run build'
+                }
+            }
+        }
+
+        stage('Artefatos') {
+            steps {
+                echo 'Armazenando arquivos compilados...'
+
+                archiveArtifacts(
+                    artifacts: 'api/dist/**/*',
+                    fingerprint: true
+                )
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts(
+                artifacts: 'api/coverage/**/*',
+                allowEmptyArchive: true
+            )
+
+            echo 'Execucao do pipeline encerrada.'
+        }
+
+        success {
+            echo 'Integracao continua concluida com sucesso!'
+        }
+
+        failure {
+            echo 'Falha na integracao continua!'
+        }
+    }
+}
