@@ -86,7 +86,7 @@ flowchart TD
     J --> K[Deploy]
     K --> L[Health Check]
     L --> M[API disponivel]
-    F -->|Falha| N[Pipeline interrompido]
+    F -->|Falha| N[Pipeline<br/>interrompido]
     G -->|Falha| N
 ```
 
