@@ -6,7 +6,7 @@ export class AppController {
   getInfo() {
     return {
       aplicacao: 'API de Produtos',
-      versao: '7.0.0',
+      versao: '1.0.0',
       descricao: 'Hands-on Jenkins CI/CD',
     };
   }
